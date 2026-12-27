@@ -11,8 +11,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import android.util.Base64
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -20,7 +18,6 @@ import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.security.KeyStore
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -28,8 +25,6 @@ import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** Only the app's engine can access this channel; document access is explicitly granted by SAF. */
@@ -42,7 +37,7 @@ class BackupBridge(
     companion object {
         const val CHANNEL = "allowance_privacy/backup"
         const val JOB_ID = 47201
-        const val MAX_BYTES = 20 * 1024 * 1024
+        const val MAX_BYTES = 36 * 1024 * 1024
         private const val REQUEST = 47202
         private const val ALIAS = "allowance_privacy_backup_material_v1"
         private const val PREFS = "privacy_backup_native"
@@ -78,7 +73,7 @@ class BackupBridge(
                 val name = call.argument<String>("name")
                 val mime = call.argument<String>("mime")
                 if (bytes == null || bytes.size > MAX_BYTES || name.isNullOrBlank() || name.length > 200 || mime.isNullOrBlank()) {
-                    result.error("invalid", "Archivo inválido o demasiado grande (máximo 20 MiB).", null)
+                    result.error("invalid", "Archivo inválido o demasiado grande (máximo 36 MiB).", null)
                     return
                 }
                 showPicker("write", Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -272,20 +267,8 @@ class BackupBridge(
         }
     }
 
-    private fun wrappingKey(): SecretKey {
-        if (Build.VERSION.SDK_INT < 23) throw UnsupportedOperationException()
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
-            init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setKeySize(256)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                // Scheduled backups cannot depend on an interactive authentication prompt.
-                .setUserAuthenticationRequired(false)
-                .build())
-        }.generateKey()
-    }
+    // Scheduled backups cannot depend on an interactive authentication prompt.
+    private fun wrappingKey() = keystoreAesKey(ALIAS)
 
     private fun unseal(): Map<String, Any> {
         if (Build.VERSION.SDK_INT < 23) throw UnsupportedOperationException()

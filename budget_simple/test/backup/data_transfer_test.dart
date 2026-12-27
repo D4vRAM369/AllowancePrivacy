@@ -99,7 +99,7 @@ void main() {
         () {
       final data =
           BackupData(transactions: [row('x')], budget: budget).toJson();
-      expect(() => BackupData.fromJson({...data, 'version': 2}),
+      expect(() => BackupData.fromJson({...data, 'version': 3}),
           throwsFormatException);
       expect(
           () => BackupData.fromJson({

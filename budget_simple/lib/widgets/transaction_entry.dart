@@ -3,7 +3,10 @@ import 'package:budget_simple/struct/database_global.dart';
 import 'package:budget_simple/struct/functions.dart';
 import 'package:intl/intl.dart';
 
+import 'package:budget_simple/struct/categories.dart';
+import 'package:budget_simple/widgets/pick_date_time.dart';
 import 'package:budget_simple/widgets/tappable.dart';
+import 'package:budget_simple/widgets/voice_note.dart';
 import 'package:budget_simple/widgets/text_font.dart';
 import 'package:flutter/material.dart';
 
@@ -17,66 +20,7 @@ class TransactionEntry extends StatelessWidget {
       onTap: () async {
         String? result = await showDialog<String>(
           context: context,
-          builder: (BuildContext context) => AlertDialog(
-            title: const TextFont(
-              text: 'Transaction',
-              fontSize: 23,
-              maxLines: 3,
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextFont(
-                    maxLines: 2,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    text: formatAmount(removeNegativeZero(transaction.amount * -1)),
-                    textColor: getTransactionAmountColor(
-                        context, transaction.amount * -1),
-                  ),
-                  const SizedBox(height: 3),
-                  TextFont(
-                    maxLines: 2,
-                    fontSize: 16,
-                    text: DateFormat('MMM d, yyyy')
-                        .format(transaction.dateCreated),
-                  ),
-                  const SizedBox(height: 3),
-                  transaction.name != ""
-                      ? TextFont(
-                          text: transaction.name,
-                          fontSize: 16,
-                          maxLines: 2,
-                        )
-                      : const SizedBox.shrink(),
-                ],
-              ),
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.pop(context, 'Cancel'),
-                child: TextFont(
-                  text: 'Cancel',
-                  textColor: Theme.of(context).colorScheme.primary,
-                  fontSize: 15,
-                ),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, 'Edit'),
-                child: const Text('Editar descripción'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, 'Delete'),
-                child: TextFont(
-                  text: 'Delete',
-                  textColor: Theme.of(context).colorScheme.error,
-                  fontSize: 15,
-                ),
-              ),
-            ],
-          ),
+          builder: (_) => _TransactionDialog(transaction: transaction),
         );
         if (!context.mounted) return;
         if (result == "Edit") {
@@ -103,7 +47,14 @@ class TransactionEntry extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Flexible(
+                  if (transaction.icon != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Icon(subscriptionIcons[transaction.icon],
+                          semanticLabel: categoryLabels[transaction.category],
+                          color: Theme.of(context).colorScheme.secondary),
+                    ),
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -115,17 +66,28 @@ class TransactionEntry extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                         ),
                         const SizedBox(height: 3),
-                        TextFont(
-                          text: DateFormat('h:mma')
-                              .format(transaction.dateCreated),
-                          fontSize: 16,
-                          maxLines: 5,
-                        ),
+                        Row(children: [
+                          TextFont(
+                            text: DateFormat('h:mma')
+                                .format(transaction.dateCreated),
+                            fontSize: 16,
+                            maxLines: 5,
+                          ),
+                          if (transaction.voiceMs != null)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 6),
+                              child: Icon(Icons.mic_none_rounded,
+                                  size: 16,
+                                  semanticLabel: 'Con nota de voz',
+                                  color:
+                                      Theme.of(context).colorScheme.secondary),
+                            ),
+                        ]),
                       ],
                     ),
                   ),
                   const SizedBox(width: 15),
-                  Flexible(
+                  Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.end,
@@ -165,6 +127,125 @@ class TransactionEntry extends StatelessWidget {
                 .onTertiaryContainer
                 .withOpacity(0.1),
           )
+        ],
+      ),
+    );
+  }
+}
+
+/// Details of one movement. Date and voice note are edited in place; the
+/// caller handles the 'Edit' and 'Delete' results.
+class _TransactionDialog extends StatefulWidget {
+  const _TransactionDialog({required this.transaction});
+  final Transaction transaction;
+
+  @override
+  State<_TransactionDialog> createState() => _TransactionDialogState();
+}
+
+class _TransactionDialogState extends State<_TransactionDialog> {
+  late DateTime date = widget.transaction.dateCreated;
+  bool recording = false;
+  String? error;
+
+  Future<void> _editDate() async {
+    final picked = await pickDateTime(context, date);
+    if (picked == null || !mounted) return;
+    try {
+      final updated =
+          await database.updateTransactionDate(widget.transaction.id, picked);
+      if (!mounted) return;
+      setState(() {
+        if (updated == 0) {
+          error = 'El movimiento ya no está disponible.';
+        } else {
+          date = picked;
+          error = null;
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => error = 'No se pudo guardar la fecha.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final transaction = widget.transaction;
+    final colors = Theme.of(context).colorScheme;
+    return PopScope(
+      canPop: !recording,
+      child: AlertDialog(
+        title: const TextFont(text: 'Transaction', fontSize: 23, maxLines: 3),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextFont(
+                maxLines: 2,
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                text: formatAmount(removeNegativeZero(transaction.amount * -1)),
+                textColor: getTransactionAmountColor(
+                    context, transaction.amount * -1),
+              ),
+              if (transaction.name != "") ...[
+                const SizedBox(height: 3),
+                TextFont(text: transaction.name, fontSize: 16, maxLines: 2),
+              ],
+              if (transaction.category != null) ...[
+                const SizedBox(height: 3),
+                Text(categoryLabels[transaction.category] ?? '',
+                    style: TextStyle(color: colors.secondary)),
+              ],
+              const SizedBox(height: 14),
+              Row(children: [
+                IconButton.filledTonal(
+                  tooltip: 'Cambiar fecha y hora',
+                  onPressed: recording ? null : _editDate,
+                  icon: const Icon(Icons.schedule_rounded),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(formatDateTime(date)),
+                      if (date.isAfter(DateTime.now()))
+                        Text('Pago futuro: contará ese día',
+                            style: TextStyle(
+                                fontSize: 12, color: colors.secondary)),
+                    ],
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 6),
+              VoiceNoteRow(
+                transaction: transaction,
+                onRecording: (value) => setState(() => recording = value),
+              ),
+              if (error != null)
+                Text(error!, style: TextStyle(color: colors.error)),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed:
+                recording ? null : () => Navigator.pop(context, 'Cancel'),
+            child: TextFont(
+                text: 'Cancel', textColor: colors.primary, fontSize: 15),
+          ),
+          TextButton(
+            onPressed: recording ? null : () => Navigator.pop(context, 'Edit'),
+            child: const Text('Editar descripción'),
+          ),
+          TextButton(
+            onPressed:
+                recording ? null : () => Navigator.pop(context, 'Delete'),
+            child:
+                TextFont(text: 'Delete', textColor: colors.error, fontSize: 15),
+          ),
         ],
       ),
     );

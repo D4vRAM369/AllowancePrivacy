@@ -6,6 +6,9 @@
   <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+  <!-- Voice notes; asked for only when the user taps the microphone. -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
   <queries>
     <!-- If your app opens https URLs -->
     <intent>

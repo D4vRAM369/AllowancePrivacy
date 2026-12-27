@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:budget_simple/backup/backup_crypto.dart';
 import 'package:budget_simple/backup/backup_service.dart';
+import 'package:budget_simple/backup/csv_zip.dart';
 import 'package:budget_simple/backup/data_transfer.dart';
+import 'package:budget_simple/pages/backup_password_page.dart';
 import 'package:budget_simple/struct/database_global.dart';
 import 'package:budget_simple/struct/languages_dict.dart';
 
@@ -84,10 +86,29 @@ class _BackupPageState extends State<BackupPage> {
         false;
   }
 
-  Future<String?> _password({required bool creating}) async {
+  /// Opens the password panel when there is none yet. False if still missing.
+  Future<bool> _ensureVault() async {
+    if (service.vaultHeader == null) await _openPasswordPanel();
+    return service.vaultHeader != null;
+  }
+
+  Future<void> _openPasswordPanel() async {
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => BackupPasswordPage(service: service)));
+    if (mounted) setState(() {});
+  }
+
+  /// [title] and [description] say what is being opened or protected;
+  /// [validate] returns the problem with the typed value, if any.
+  Future<String?> _password(
+      {required String title,
+      required String description,
+      String label = 'Contraseña',
+      bool hidden = true,
+      String? Function(String)? validate}) async {
     if (!mounted) return null;
-    final first = TextEditingController();
-    final second = TextEditingController();
+    final controller = TextEditingController();
     String? error;
     try {
       return await showDialog<String>(
@@ -95,61 +116,43 @@ class _BackupPageState extends State<BackupPage> {
           barrierDismissible: false,
           builder: (context) => StatefulBuilder(
               builder: (context, update) => AlertDialog(
-                      title: Text(creating
-                          ? 'Contraseña de la copia'
-                          : 'Abrir copia cifrada'),
-                      content: SingleChildScrollView(
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(creating
-                            ? 'Usa al menos 12 caracteres. Necesitarás esta contraseña para recuperar las copias, incluso en otro dispositivo. Si la pierdes no podremos recuperarlas.'
-                            : 'Introduce la contraseña con la que se creó la copia.'),
-                        TextField(
-                            controller: first,
-                            obscureText: true,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            maxLength: 1024,
-                            decoration: const InputDecoration(
-                                labelText: 'Contraseña', counterText: '')),
-                        if (creating)
-                          TextField(
-                              controller: second,
-                              obscureText: true,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              maxLength: 1024,
-                              decoration: const InputDecoration(
-                                  labelText: 'Repetir contraseña',
-                                  counterText: '')),
-                        if (error != null)
-                          Text(error!,
-                              style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error)),
-                      ])),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('Cancelar')),
-                        FilledButton(
-                            onPressed: () {
-                              if ((creating && first.text.runes.length < 12) ||
-                                  first.text.isEmpty ||
-                                  (creating && first.text != second.text)) {
-                                update(() => error =
-                                    'Revisa la longitud y que ambas contraseñas coincidan.');
-                                return;
-                              }
-                              Navigator.pop(context, first.text);
-                            },
-                            child: const Text('Continuar')),
-                      ])));
+                  title: Text(title),
+                  content: SingleChildScrollView(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(description),
+                    TextField(
+                        controller: controller,
+                        obscureText: hidden,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        maxLength: 1024,
+                        decoration: InputDecoration(
+                            labelText: label,
+                            errorText: error,
+                            errorMaxLines: 3,
+                            counterText: '')),
+                  ])),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Cancelar')),
+                    FilledButton(
+                        onPressed: () {
+                          final value = controller.text;
+                          if (value.isEmpty) return;
+                          final problem = validate?.call(value);
+                          if (problem != null) {
+                            update(() => error = problem);
+                            return;
+                          }
+                          Navigator.pop(context, value);
+                        },
+                        child: const Text('Continuar')),
+                  ])));
     } finally {
-      // Let the dismissed route release its TextFields before disposing.
-      Future<void>.delayed(const Duration(milliseconds: 500), () {
-        first.dispose();
-        second.dispose();
-      });
+      // Let the dismissed route release its TextField before disposing.
+      Future<void>.delayed(
+          const Duration(milliseconds: 500), controller.dispose);
     }
   }
 
@@ -158,7 +161,7 @@ class _BackupPageState extends State<BackupPage> {
 
   Future<void> _exportCsv() async {
     if (!await _confirm('CSV sin cifrar',
-        'El archivo contiene movimientos legibles por cualquiera que tenga acceso. No incluye presupuesto ni ajustes.')) {
+        'El archivo contiene movimientos legibles por cualquiera que tenga acceso. No incluye presupuesto, suscripciones, notas de voz ni ajustes.')) {
       return;
     }
     final rows = (await service.snapshot()).transactions;
@@ -169,10 +172,40 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
+  Future<void> _exportCsvZip() async {
+    // Shown while typing: there is no second field, and a typo is final.
+    final password = await _password(
+        title: 'CSV en ZIP cifrado',
+        description:
+            'Se abre con 7-Zip o WinZip. El cifrado ZIP resiste peor los intentos de adivinar la contraseña que tus copias: usa una larga y DISTINTA de la de tus copias. Sin ella no se puede recuperar.',
+        hidden: false,
+        validate: (value) => CsvZip.validPassword(value)
+            ? null
+            : 'Entre 12 y 128 caracteres, sin tildes, eñes ni emojis (no todos los programas los admiten).');
+    if (password == null) return;
+    final rows = (await service.snapshot()).transactions;
+    final bytes = await CsvZip.encode(TransactionCsv.encode(rows), password);
+    if (await service.platform
+        .writeDocument(_name('.zip'), 'application/zip', bytes)) {
+      _success('ZIP cifrado exportado: ${rows.length} movimientos.');
+    }
+  }
+
   Future<void> _importCsv() async {
     final bytes = await service.platform.readDocument();
     if (bytes == null) return;
-    final rows = TransactionCsv.decode(utf8.decode(bytes));
+    final String csv;
+    if (CsvZip.isZip(bytes)) {
+      final password = await _password(
+          title: 'Abrir ZIP cifrado',
+          description:
+              'Introduce la contraseña del ZIP. Solo se admiten los creados por esta app.');
+      if (password == null) return;
+      csv = await CsvZip.decode(bytes, password);
+    } else {
+      csv = utf8.decode(bytes);
+    }
+    final rows = TransactionCsv.decode(csv);
     final preview = rows
         .take(3)
         .map((row) => '${row.date.toLocal()} · ${row.name} · ${row.amount}')
@@ -187,22 +220,21 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> _exportBackup() async {
-    final String? password;
     if (encrypt) {
-      password = await _password(creating: true);
-      if (password == null) return;
+      if (!await _ensureVault()) return;
     } else {
-      password = null;
       if (!await _confirm('Backup sin cifrar',
-          'Esta copia contiene presupuesto, movimientos y ajustes de moneda, idioma, tema y vibración en texto legible.')) {
+          'Esta copia contiene presupuesto, movimientos, suscripciones y ajustes de moneda, idioma, tema y vibración en texto legible. '
+              'Las notas de voz NO se incluyen: solo viajan en copias cifradas.')) {
         return;
       }
     }
-    final bytes = await service.createBackup(password: password);
+    final bytes = await service.createBackup(encrypted: encrypt);
     if (await service.platform
         .writeDocument(_name('.apbackup'), 'application/octet-stream', bytes)) {
       _success(
-          'Copia completa guardada${encrypt ? ' con contraseña' : ' sin cifrar'}.');
+          'Copia completa guardada${encrypt ? ' con contraseña' : ' sin cifrar'}.'
+          '${service.omittedVoices > 0 ? ' ATENCIÓN: ${service.omittedVoices} notas de voz no se pudieron leer y no están en la copia.' : ''}');
     }
   }
 
@@ -212,15 +244,21 @@ class _BackupPageState extends State<BackupPage> {
     String? password;
     final encrypted = BackupCrypto.isEncrypted(bytes);
     if (encrypted) {
-      password = await _password(creating: false);
+      final hint = BackupCrypto.hintOf(bytes);
+      password = await _password(
+          title: 'Abrir copia cifrada',
+          description:
+              'Introduce la contraseña de la copia o su código de recuperación.'
+              '${hint.isEmpty ? '' : '\n\nPista: $hint'}',
+          label: 'Contraseña o código');
       if (password == null) return;
     }
     final data = await service.parseBackup(bytes, password: password);
     if (!await _confirm(
         'Restaurar copia completa',
-        '${encrypted ? 'Copia cifrada y autenticada con su contraseña.' : 'Copia SIN cifrar: su autenticidad no está protegida.'}\n'
-        '${data.transactions.length} movimientos. Presupuesto: ${data.budget.amount}.\n'
-            'Sustituirá todos los movimientos y el presupuesto actuales, además de los ajustes incluidos. '
+        '${encrypted ? 'Copia cifrada y autenticada.' : 'Copia SIN cifrar: su autenticidad no está protegida.'}\n'
+        '${data.transactions.length} movimientos (${data.transactions.where((row) => row.voice != null).length} con nota de voz), ${data.subscriptions.length} suscripciones. Presupuesto: ${data.budget.amount}.\n'
+            'Sustituirá todos los movimientos, notas de voz, suscripciones y el presupuesto actuales, además de los ajustes incluidos. '
             'Exporta primero una copia de tus datos actuales si deseas conservarlos.')) {
       return;
     }
@@ -236,18 +274,11 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _configure() async {
     if (status['folderSelected'] != true &&
         !await service.platform.pickFolder()) return;
-    final password = await _password(creating: true);
-    if (password == null) {
+    if (!await _ensureVault()) {
       await _refresh();
       return;
     }
-    final material = await BackupCrypto.createMaterial(password);
-    try {
-      await service.platform.configure(material['key']!, material['salt']!,
-          hours: hours, retention: retention);
-    } finally {
-      material['key']!.fillRange(0, material['key']!.length, 0);
-    }
+    await service.configureAutomatic(hours: hours, retention: retention);
     await _refresh();
     _success(
         'AutoBackup activado y cifrado. Android puede aplazar las copias para ahorrar batería.');
@@ -272,26 +303,40 @@ class _BackupPageState extends State<BackupPage> {
               const Text('CSV · intercambio',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               const Text(
-                  'Formato: date,name,amount. Fechas ISO 8601 UTC y punto decimal. Sin contraseña. Solo movimientos.'),
+                  'Formato: date,name,amount. Fechas ISO 8601 UTC y punto decimal. Solo movimientos, sin notas de voz.'),
               ListTile(
                   leading: const Icon(Icons.file_upload_outlined),
                   title: const Text('Exportar CSV sin cifrar'),
                   onTap: busy ? null : () => _run(_exportCsv)),
               ListTile(
+                  leading: const Icon(Icons.folder_zip_outlined),
+                  title: const Text('Exportar CSV en ZIP cifrado'),
+                  subtitle: const Text('AES-256 · compatible con 7-Zip'),
+                  onTap: busy ? null : () => _run(_exportCsvZip)),
+              ListTile(
                   leading: const Icon(Icons.file_download_outlined),
-                  title: const Text('Importar CSV sin cifrar'),
+                  title: const Text('Importar CSV o ZIP'),
                   onTap: busy ? null : () => _run(_importCsv)),
               const Divider(),
               const Text('Backup completo',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               const Text(
-                  'Presupuesto, movimientos y ajustes admitidos. No incluye PIN, credenciales ni configuración de AutoBackup.'),
+                  'Presupuesto, movimientos, suscripciones y ajustes admitidos. Las notas de voz solo se incluyen si cifras la copia. No incluye PIN, credenciales ni configuración de AutoBackup.'),
               SwitchListTile(
                   title: const Text('Cifrar con contraseña'),
                   value: encrypt,
                   subtitle: const Text('AES-256-GCM · Argon2id'),
                   onChanged:
                       busy ? null : (value) => setState(() => encrypt = value)),
+              ListTile(
+                  leading: const Icon(Icons.key_outlined),
+                  title: const Text('Contraseña y código de recuperación'),
+                  subtitle: Text(service.vaultHeader == null
+                      ? 'Sin configurar'
+                      : 'Configurados · también para AutoBackup'),
+                  trailing:
+                      const Icon(Icons.arrow_forward_ios_rounded, size: 17),
+                  onTap: busy ? null : _openPasswordPanel),
               ListTile(
                   leading: const Icon(Icons.save_outlined),
                   title: const Text('Crear backup'),
@@ -341,7 +386,7 @@ class _BackupPageState extends State<BackupPage> {
                   title: const Text('Activar AutoBackup'),
                   value: enabled,
                   subtitle: const Text(
-                      'Para cambiar contraseña o frecuencia, desactiva y configura de nuevo.'),
+                      'Para cambiar la frecuencia, desactiva y configura de nuevo.'),
                   onChanged: busy
                       ? null
                       : (value) => _run(() async {
@@ -366,6 +411,10 @@ class _BackupPageState extends State<BackupPage> {
               Text(last is num && last > 0
                   ? 'Última copia: ${DateTime.fromMillisecondsSinceEpoch(last.toInt()).toLocal()}'
                   : 'Todavía no hay copias automáticas correctas.'),
+              if ((sharedPreferences.getInt(BackupService.omittedVoicesKey) ?? 0) >
+                  0)
+                const Text(
+                    'La última copia automática no pudo leer algunas notas de voz y no las incluye.'),
               if (status['lastError'] != null)
                 const Text(
                     'La última copia automática falló. Comprueba la carpeta y vuelve a intentarlo.'),

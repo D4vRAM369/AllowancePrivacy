@@ -1,5 +1,6 @@
 import 'package:budget_simple/database/tables.dart';
 import 'package:budget_simple/pages/home_page.dart';
+import 'package:budget_simple/pages/upcoming_page.dart';
 import 'package:budget_simple/struct/database_global.dart';
 import 'package:budget_simple/struct/translations.dart';
 import 'package:budget_simple/widgets/page_framework.dart';
@@ -88,6 +89,7 @@ class _TransactionsListState extends State<TransactionsList> {
             });
           },
         ),
+        if (searchTerm == null) const UpcomingTile(),
         Expanded(
           child: StreamBuilder<List<Transaction>>(
             stream: database.watchAllTransactions(

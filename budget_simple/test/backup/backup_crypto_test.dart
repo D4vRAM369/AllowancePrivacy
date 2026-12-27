@@ -92,7 +92,11 @@ void main() {
   });
 
   test('fresh nonces under the same stored autobackup key', () async {
-    final material = await BackupCrypto.createMaterial(password);
+    final salt = Uint8List.fromList(List.generate(16, (i) => i));
+    final material = {
+      'key': await BackupCrypto.deriveKey(password, salt),
+      'salt': salt,
+    };
     final first = await BackupCrypto.encryptWithMaterial(
         bytes('same'), material['key']!, material['salt']!);
     final second = await BackupCrypto.encryptWithMaterial(
@@ -109,7 +113,7 @@ void main() {
     await expectLater(
         BackupCrypto.encrypt(bytes('x'), 'short'), throwsArgumentError);
     await expectLater(
-        BackupCrypto.createMaterial('x' * 1025), throwsArgumentError);
+        BackupCrypto.createVault('x' * 1025), throwsArgumentError);
     await expectLater(
         BackupCrypto.deriveKey(password, Uint8List(2)), throwsArgumentError);
   });
@@ -118,10 +122,10 @@ void main() {
     await expectLater(BackupCrypto.decrypt(bytes('{'), password),
         throwsA(isA<FormatException>()));
     await expectLater(
-        BackupCrypto.decrypt(Uint8List(20 * 1024 * 1024 + 1), password),
+        BackupCrypto.decrypt(Uint8List(BackupCrypto.maxFileBytes + 1), password),
         throwsA(isA<FormatException>()));
     await expectLater(
-        BackupCrypto.encrypt(Uint8List(14 * 1024 * 1024 + 1), password),
+        BackupCrypto.encrypt(Uint8List(BackupCrypto.maxPlainBytes + 1), password),
         throwsArgumentError);
   });
 }

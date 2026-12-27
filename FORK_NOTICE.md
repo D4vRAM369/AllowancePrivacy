@@ -2,7 +2,7 @@
 
 Fork Android independiente de [Allowance](https://github.com/jameskokoska/Allowance), creado por James Kokoska y sus colaboradores.
 
-Allowance Privacy: Copyright (C) 2026 [D4vRAM369](https://github.com/D4vRAM369), autor del fork y de sus modificaciones. Distribuido bajo GPL-3.0, como el original. Versión 0.2.0.
+Allowance Privacy: Copyright (C) 2026 [D4vRAM369](https://github.com/D4vRAM369), autor del fork y de sus modificaciones. Distribuido bajo GPL-3.0, como el original. Versión 0.3.0.
 
 Base inicial: commit `650467e` (Version bump). Se conserva íntegro LICENSE (GPL-3.0) y la atribución original. El README original se conserva después del aviso del fork.
 

@@ -11,6 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 // FragmentActivity is required by local_auth's BiometricPrompt.
 class MainActivity : FlutterFragmentActivity() {
     private var backupBridge: BackupBridge? = null
+    private var voiceBridge: VoiceBridge? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before Flutter draws anything, so not even the first frame leaks.
@@ -21,6 +22,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         backupBridge = BackupBridge(this, flutterEngine.dartExecutor.binaryMessenger, this)
+        voiceBridge = VoiceBridge(flutterEngine.dartExecutor.binaryMessenger, this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allowance_privacy/screen")
             .setMethodCallHandler { call, result ->
                 if (call.method == "apply") {
@@ -51,9 +53,16 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        voiceBridge?.onPermissionResult(requestCode, grantResults)
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         backupBridge?.detach()
         backupBridge = null
+        voiceBridge?.detach()
+        voiceBridge = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

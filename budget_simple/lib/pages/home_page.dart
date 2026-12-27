@@ -1,5 +1,6 @@
 import 'package:budget_simple/main.dart';
 import 'package:budget_simple/pages/main_page_layout.dart';
+import 'package:budget_simple/pages/upcoming_page.dart';
 import 'package:budget_simple/struct/database_global.dart';
 import 'package:budget_simple/struct/functions.dart';
 import 'package:budget_simple/struct/notifications.dart';
@@ -8,6 +9,7 @@ import 'package:budget_simple/widgets/amount_button.dart';
 import 'package:budget_simple/widgets/change_currency_icon.dart';
 import 'package:budget_simple/widgets/home_message.dart';
 import 'package:budget_simple/widgets/increase_limit.dart';
+import 'package:budget_simple/widgets/pick_date_time.dart';
 import 'package:budget_simple/widgets/spending_trajectory.dart';
 import 'package:budget_simple/widgets/tappable.dart';
 import 'package:budget_simple/widgets/text_font.dart';
@@ -16,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:budget_simple/database/tables.dart';
+import 'package:drift/drift.dart' show Value;
 
 bool enableKeyboardListen = true;
 
@@ -33,6 +36,9 @@ class HomePage extends StatefulWidget {
 class HomePageState extends State<HomePage> {
   String amountCalculated = "";
   String formattedOutput = "";
+
+  /// Null means "now"; a later date schedules a future payment.
+  DateTime? selectedDate;
   bool showedWarningSnackbar = false;
   late TextEditingController _textController;
   FocusNode focusNodeTextInput = FocusNode();
@@ -128,6 +134,7 @@ class HomePageState extends State<HomePage> {
   removeAllAmount() {
     amountCalculated = "";
     formattedOutput = "";
+    selectedDate = null;
     _textController.value = const TextEditingValue(
       text: "",
     );
@@ -160,6 +167,9 @@ class HomePageState extends State<HomePage> {
           TransactionsCompanion.insert(
             amount: double.tryParse(amountCalculated) ?? 0,
             name: _textController.text,
+            dateCreated: selectedDate == null
+                ? const Value.absent()
+                : Value(selectedDate!),
           ),
         );
         removeAllAmount();
@@ -182,6 +192,9 @@ class HomePageState extends State<HomePage> {
           TransactionsCompanion.insert(
             amount: (double.tryParse(amountCalculated) ?? 0) * -1,
             name: _textController.text,
+            dateCreated: selectedDate == null
+                ? const Value.absent()
+                : Value(selectedDate!),
           ),
         );
         removeAllAmount();
@@ -378,6 +391,7 @@ class HomePageState extends State<HomePage> {
                             ],
                           ),
                         ),
+                        CommittedAmount(until: snapshot.data!.dateCreatedUntil),
                       ],
                     );
                   },
@@ -445,11 +459,38 @@ class HomePageState extends State<HomePage> {
           focusNode: focusNodeTextInput,
           textAlign: TextAlign.right,
           maxLength: 60,
+          textAlignVertical: TextAlignVertical.center,
           scrollPadding: const EdgeInsets.all(10),
           decoration: InputDecoration(
             contentPadding: const EdgeInsets.symmetric(horizontal: 20),
             hintText: translateText("Transaction Name"),
             counterText: "",
+            prefixIcon: IconButton(
+              tooltip: 'Fecha y hora del movimiento',
+              icon: Icon(selectedDate == null
+                  ? Icons.schedule_rounded
+                  : Icons.event_available_rounded),
+              color: selectedDate == null
+                  ? Theme.of(context).colorScheme.secondary
+                  : Theme.of(context).colorScheme.primary,
+              onPressed: () async {
+                final picked =
+                    await pickDateTime(context, selectedDate ?? DateTime.now());
+                if (picked != null && mounted) {
+                  setState(() => selectedDate = picked);
+                }
+              },
+            ),
+            helperText: selectedDate == null
+                ? null
+                : '${formatDateTime(selectedDate!)}${selectedDate!.isAfter(DateTime.now()) ? ' · pago futuro' : ''}',
+            suffixIcon: selectedDate == null
+                ? null
+                : IconButton(
+                    tooltip: 'Usar fecha actual',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => setState(() => selectedDate = null),
+                  ),
             hintStyle: TextStyle(
               color: Theme.of(context).colorScheme.secondary.withOpacity(0.5),
             ),

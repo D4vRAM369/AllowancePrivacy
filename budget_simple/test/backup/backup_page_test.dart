@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:budget_simple/backup/csv_zip.dart';
 import 'package:budget_simple/backup/data_transfer.dart';
 import 'package:budget_simple/database/tables.dart';
 import 'package:budget_simple/pages/backup_page.dart';
@@ -75,7 +76,8 @@ void main() {
   tearDown(() async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
-    await db.close();
+    // Work started in fake time never finishes, and close() would await it.
+    await db.close().timeout(const Duration(seconds: 1), onTimeout: () {});
   });
 
   testWidgets('shows separate CSV, complete backup and encrypted AutoBackup',
@@ -83,7 +85,7 @@ void main() {
     await pumpPage(tester);
     expect(find.text('Copias y datos'), findsOneWidget);
     expect(find.text('Exportar CSV sin cifrar'), findsOneWidget);
-    expect(find.text('Importar CSV sin cifrar'), findsOneWidget);
+    expect(find.text('Importar CSV o ZIP'), findsOneWidget);
     expect(find.text('Backup completo'), findsOneWidget);
     expect(find.text('Cifrar con contraseña'), findsOneWidget);
     expect(calls.map((call) => call.method), ['getAutoBackupStatus']);
@@ -93,7 +95,7 @@ void main() {
       (tester) async {
     final before = await snapshot(tester);
     await pumpPage(tester);
-    await showAction(tester, 'Importar CSV sin cifrar');
+    await showAction(tester, 'Importar CSV o ZIP');
     await tester.pumpAndSettle();
     expect(calls.where((call) => call.method == 'readDocument'), hasLength(1));
     expect(find.byType(AlertDialog), findsNothing);
@@ -107,7 +109,7 @@ void main() {
     const privateInput = 'PRIVATE-ACCOUNT-998811-SALDO-12000';
     pickedBytes = Uint8List.fromList(utf8.encode(privateInput));
     await pumpPage(tester);
-    await showAction(tester, 'Importar CSV sin cifrar');
+    await showAction(tester, 'Importar CSV o ZIP');
     await tester.pumpAndSettle();
     expect(find.textContaining('No se completó la operación'), findsOneWidget);
     expect(find.textContaining(privateInput), findsNothing);
@@ -135,7 +137,7 @@ void main() {
       TransferRow(name: 'Movimiento nuevo', amount: -2.25, date: day),
     ])));
     await pumpPage(tester);
-    await showAction(tester, 'Importar CSV sin cifrar');
+    await showAction(tester, 'Importar CSV o ZIP');
     expect(find.text('Importar 1 movimientos'), findsOneWidget);
     expect(find.textContaining('Movimiento nuevo'), findsOneWidget);
     expect(find.textContaining('sin modificar el presupuesto'), findsOneWidget);
@@ -143,6 +145,44 @@ void main() {
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(await snapshot(tester), before);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('encrypted ZIP rejects weak passwords, exports and reimports',
+      (tester) async {
+    Future<void> work() async {
+      for (var i = 0; i < 30; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+    }
+
+    const password = 'clave de prueba 7z';
+    await pumpPage(tester);
+    await showAction(tester, 'Exportar CSV en ZIP cifrado');
+    await tester.enterText(find.byType(TextField), 'contraseña con eñe');
+    await tester.tap(find.text('Continuar'));
+    await tester.pump();
+    expect(find.textContaining('sin tildes'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), password);
+    await tester.tap(find.text('Continuar'));
+    await work();
+    final args = calls.singleWhere((c) => c.method == 'writeDocument').arguments
+        as Map;
+    expect(args['name'], endsWith('.zip'));
+    final bytes = args['bytes'] as Uint8List;
+    expect(CsvZip.isZip(bytes), isTrue);
+    expect(latin1.decode(bytes), isNot(contains('Dato existente')));
+
+    pickedBytes = bytes;
+    await showAction(tester, 'Importar CSV o ZIP');
+    await tester.enterText(find.byType(TextField), password);
+    await tester.tap(find.text('Continuar'));
+    await work();
+    expect(find.text('Importar 1 movimientos'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 }

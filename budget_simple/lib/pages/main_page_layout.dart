@@ -1,6 +1,8 @@
 import 'package:budget_simple/pages/home_page.dart';
 import 'package:budget_simple/pages/transactions_history_page.dart';
+import 'package:budget_simple/pages/whats_new.dart';
 import 'package:budget_simple/widgets/top_header_buttons.dart';
+import 'package:budget_simple/struct/database_global.dart';
 import 'package:flutter/material.dart';
 
 bool getIsFullScreen(context) {
@@ -31,15 +33,27 @@ class MainPageLayout extends StatefulWidget {
 
 class _MainPageLayoutState extends State<MainPageLayout> {
   bool loaded = false;
+  // Payments may have fallen due while the app was away.
+  late final lifecycle =
+      AppLifecycleListener(onResume: database.syncSubscriptions);
 
   @override
   void initState() {
     super.initState();
+    lifecycle;
+    database.syncSubscriptions();
     Future.delayed(Duration.zero, () {
       setState(() {
         loaded = true;
       });
+      showWhatsNewOnce(context);
     });
+  }
+
+  @override
+  void dispose() {
+    lifecycle.dispose();
+    super.dispose();
   }
 
   Widget getChild() {

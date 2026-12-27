@@ -23,9 +23,12 @@ Signed APK on the [Releases](https://github.com/D4vRAM369/AllowancePrivacy/relea
 - **Protected screen:** hidden recent-apps thumbnail (Android 13+, on by default) and optional screenshot blocking (FLAG_SECURE).
 - **No network:** the release build has no `INTERNET` permission and no telemetry. Inherited purchases, reviews and promotions were removed.
 - **Your data, in your files:** transaction CSV, full backup encrypted with a password (AES-256-GCM + Argon2id) and encrypted AutoBackup to a folder you choose. Excluded from Android cloud backup.
-- **Edit descriptions** of transactions without touching amounts or dates.
+- **Voice notes** of up to one minute on each transaction, with pause and a seek bar. Encrypted, and never stored as an audio file.
+- **Upcoming payments and subscriptions** with categories and icons: deducted on the day they are due, with the committed amount in view.
+- **Backup recovery:** password with a hint and a random code. The CSV can also be exported as an encrypted ZIP compatible with 7-Zip.
+- **Edit** the description, date and time of each transaction.
 
-Everything is in Settings → *Privacidad y seguridad* and *Copias y datos*. Privacy policy: [PRIVACY.md](PRIVACY.md).
+Everything is in Settings → *Privacidad y seguridad* and *Copias y datos*. Changes by version: [CHANGELOG.md](CHANGELOG.md). Privacy policy: [PRIVACY.md](PRIVACY.md).
 
 ## Why not Cashew?
 
@@ -33,8 +36,8 @@ The same developer has a much more polished and complete app called [Cashew](htt
 
 ## Known limits
 
-- The local database is not encrypted: the lock protects against someone holding your unlocked phone, not against a rooted device.
-- If you forget the PIN and fingerprint is off, there is no recovery: only your backups. If you lose a backup's password, it cannot be decrypted.
+- Except for voice notes, the local database is not encrypted: the lock protects against someone holding your unlocked phone, not against a rooted device.
+- If you forget the PIN and fingerprint is off, there is no recovery: only your backups. If you lose both a backup's password and its recovery code, it cannot be decrypted.
 - A new fingerprint added to the system also unlocks the app.
 
 ## Build

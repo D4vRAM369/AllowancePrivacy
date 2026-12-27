@@ -72,7 +72,7 @@ void main() {
     await expectLater(
         service.parseBackup(Uint8List.fromList(utf8.encode('{}'))),
         throwsFormatException);
-    await expectLater(service.parseBackup(Uint8List(20 * 1024 * 1024 + 1)),
+    await expectLater(service.parseBackup(Uint8List(BackupCrypto.maxFileBytes + 1)),
         throwsFormatException);
     expect((await db.select(db.transactions).get()).length, 1);
   });
@@ -101,7 +101,11 @@ void main() {
   });
   test('automatic backup is portable encrypted data tied to configuration generation', () async {
     const password = 'long-passphrase-test';
-    final material = await BackupCrypto.createMaterial(password);
+    final salt = Uint8List.fromList(List.generate(16, (i) => i));
+    final material = {
+      'key': await BackupCrypto.deriveKey(password, salt),
+      'salt': salt,
+    };
     final platform = FakePlatform()..keyMaterial = {
       ...material, 'generation': 'configuration-1',
     };

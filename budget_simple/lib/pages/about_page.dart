@@ -1,5 +1,7 @@
 import 'package:budget_simple/pages/backup_page.dart';
 import 'package:budget_simple/pages/security_page.dart';
+import 'package:budget_simple/pages/subscriptions_page.dart';
+import 'package:budget_simple/pages/whats_new.dart';
 import 'dart:io';
 
 import 'package:budget_simple/database/tables.dart';
@@ -112,6 +114,13 @@ class AboutPage extends StatelessWidget {
                   openUrl("https://github.com/jameskokoska/Budget-Simple");
                 },
               ),
+              ListTile(
+                leading: const Icon(Icons.event_repeat_outlined),
+                title: const Text('Suscripciones'),
+                subtitle: const Text('Pagos periódicos por categoría'),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const SubscriptionsPage())),
+              ),
               if (!kIsWeb && Platform.isAndroid) ListTile(
                 leading: const Icon(Icons.shield_outlined),
                 title: const Text('Privacidad y seguridad'),
@@ -125,6 +134,12 @@ class AboutPage extends StatelessWidget {
                 subtitle: const Text('CSV, backup y AutoBackup cifrado'),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                   builder: (_) => const BackupPage())),
+              ),
+              ListTile(
+                leading: const Icon(Icons.new_releases_outlined),
+                title: const Text('Novedades'),
+                subtitle: const Text('Qué cambia en la versión $whatsNewVersion'),
+                onTap: () => showWhatsNew(context),
               ),
               const Divider(),
               Center(

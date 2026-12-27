@@ -13,6 +13,7 @@ class BackupJobService : JobService() {
     private val main = Handler(Looper.getMainLooper())
     private var engine: FlutterEngine? = null
     private var bridge: BackupBridge? = null
+    private var voice: VoiceBridge? = null
     private var parameters: JobParameters? = null
     private var timeout: Runnable? = null
 
@@ -27,6 +28,8 @@ class BackupJobService : JobService() {
             val worker = FlutterEngine(applicationContext)
             engine = worker
             bridge = BackupBridge(applicationContext, worker.dartExecutor.binaryMessenger, finished = { success -> complete(!success) })
+            // Only used here to open sealed voice notes for the encrypted copy.
+            voice = VoiceBridge(worker.dartExecutor.binaryMessenger)
             timeout = Runnable { complete(true) }.also { main.postDelayed(it, 120_000) }
             worker.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint(loader.findAppBundlePath(), "backupBackgroundMain"))
             true
@@ -54,6 +57,8 @@ class BackupJobService : JobService() {
         timeout = null
         bridge?.detach()
         bridge = null
+        voice?.detach()
+        voice = null
         engine?.destroy()
         engine = null
     }

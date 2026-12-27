@@ -23,9 +23,12 @@ APK firmado en [Releases](https://github.com/D4vRAM369/AllowancePrivacy/releases
 - **Pantalla protegida:** miniatura oculta en apps recientes (Android 13+, activo por defecto) y bloqueo opcional de capturas (FLAG_SECURE).
 - **Sin red:** la versión release no tiene permiso `INTERNET` ni telemetría. Se retiraron compras, reseñas y promociones heredadas.
 - **Tus datos, en tus archivos:** CSV de movimientos, backup completo cifrado con contraseña (AES-256-GCM + Argon2id) y AutoBackup cifrado a la carpeta que elijas. Excluido del backup en la nube de Android.
-- **Editar descripciones** de movimientos sin tocar importes ni fechas.
+- **Notas de voz** de hasta un minuto en cada movimiento, con pausa y barra de progreso. Cifradas y nunca guardadas como archivo de audio.
+- **Pagos futuros y suscripciones** con categorías e iconos: restan el día del cobro y ves cuánto tienes comprometido.
+- **Recuperación de copias:** contraseña con pista y código aleatorio. El CSV también se puede exportar en un ZIP cifrado compatible con 7-Zip.
+- **Editar** la descripción, la fecha y la hora de cada movimiento.
 
-Todo está en Ajustes → *Privacidad y seguridad* y *Copias y datos*. Política de privacidad: [PRIVACY.md](PRIVACY.md).
+Todo está en Ajustes → *Privacidad y seguridad* y *Copias y datos*. Cambios por versión: [CHANGELOG.md](CHANGELOG.md). Política de privacidad: [PRIVACY.md](PRIVACY.md).
 
 ## ¿Y por qué no Cashew?
 
@@ -33,8 +36,8 @@ Esta aplicación tiene una versión mucho más trabajada y completa del mismo de
 
 ## Límites conocidos
 
-- La base de datos local no está cifrada: el bloqueo protege contra quien coge el móvil desbloqueado, no contra un dispositivo con root.
-- Si olvidas el PIN y no tienes la huella activada, no hay recuperación: solo tus copias de seguridad. Si pierdes la contraseña de una copia, no se puede descifrar.
+- Salvo las notas de voz, la base de datos local no está cifrada: el bloqueo protege contra quien coge el móvil desbloqueado, no contra un dispositivo con root.
+- Si olvidas el PIN y no tienes la huella activada, no hay recuperación: solo tus copias de seguridad. Si pierdes la contraseña de una copia y también su código de recuperación, no se puede descifrar.
 - Una huella nueva añadida al sistema también desbloquea la app.
 
 ## Compilar
