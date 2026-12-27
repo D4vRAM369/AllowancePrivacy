@@ -4,6 +4,16 @@
 
 <p align="center"><a href="README.md">Español</a> · <b>English</b></p>
 
+<p align="center">
+  <a href="https://github.com/D4vRAM369/AllowancePrivacy/releases/latest"><img src="https://img.shields.io/github/v/release/D4vRAM369/AllowancePrivacy?label=release&color=355CA8" alt="Latest release"></a>
+  <a href="https://github.com/D4vRAM369/AllowancePrivacy/releases"><img src="https://img.shields.io/github/downloads/D4vRAM369/AllowancePrivacy/total?label=downloads&color=355CA8" alt="Downloads"></a>
+  <a href="https://github.com/D4vRAM369/AllowancePrivacy/releases/latest"><img src="https://img.shields.io/badge/Android-4.4%2B-3DDC84?logo=android&logoColor=white" alt="Android 4.4+"></a>
+  <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-3.19.6-02569B?logo=flutter&logoColor=white" alt="Flutter 3.19.6"></a>
+  <a href="PRIVACY.md"><img src="https://img.shields.io/badge/Internet-no_permission-2E7D32" alt="No Internet permission"></a>
+  <a href="#backups-and-export"><img src="https://img.shields.io/badge/backups-AES--256--GCM_%2B_Argon2id-6A1B9A" alt="Backups: AES-256-GCM + Argon2id"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License GPL-3.0"></a>
+</p>
+
 Privacy-focused Android fork of [Allowance](https://github.com/jameskokoska/Allowance), built to protect your financial information. It installs alongside the original app (`dev.d4vram.allowanceenhanced`) and keeps all of its budgeting features. Origin, changes and license: [FORK_NOTICE.md](FORK_NOTICE.md) (GPL-3.0).
 
 **Fork created and maintained by [D4vRAM369](https://github.com/D4vRAM369)**, building on the original work of [James Kokoska](https://github.com/jameskokoska) and the Allowance contributors. Contact: [d4vram369@proton.me](mailto:d4vram369@proton.me) · [Telegram](https://t.me/D4vRAM369).
@@ -16,19 +26,39 @@ If you like the base app, please support the original author too: [ko-fi.com/dap
 
 Signed APK on the [Releases](https://github.com/D4vRAM369/AllowancePrivacy/releases) page. Each release lists the certificate and APK SHA-256 fingerprints so you can verify them.
 
+**When updating** from 0.2.0, install the APK over the old one without uninstalling, and back up first: the database format changes and you cannot go back and keep your data.
+
 ## What it adds
 
-- **App lock:** 6–8 digit PIN (only an Argon2id hash is stored), system fingerprint and auto-lock when you leave (immediate, 30 s, 1 min or 5 min). Growing wait after 5 failed attempts.
-- **Hide amounts:** eye toggle on the home screen and a setting to show `••••` on open. Calculations and the database are unchanged.
-- **Protected screen:** hidden recent-apps thumbnail (Android 13+, on by default) and optional screenshot blocking (FLAG_SECURE).
-- **No network:** the release build has no `INTERNET` permission and no telemetry. Inherited purchases, reviews and promotions were removed.
-- **Your data, in your files:** transaction CSV, full backup encrypted with a password (AES-256-GCM + Argon2id) and encrypted AutoBackup to a folder you choose. Excluded from Android cloud backup.
-- **Voice notes** of up to one minute on each transaction, with pause and a seek bar. Encrypted, and never stored as an audio file.
-- **Upcoming payments and subscriptions** with categories and icons: deducted on the day they are due, with the committed amount in view.
-- **Backup recovery:** password with a hint and a random code. The CSV can also be exported as an encrypted ZIP compatible with 7-Zip.
-- **Edit** the description, date and time of each transaction.
+### Privacy
 
-Everything is in Settings → *Privacidad y seguridad* and *Copias y datos*. Changes by version: [CHANGELOG.md](CHANGELOG.md). Privacy policy: [PRIVACY.md](PRIVACY.md).
+- **App lock:** 6–8 digit PIN (only an Argon2id hash is stored), system fingerprint and auto-lock when you leave (immediate, 30 s, 1 min or 5 min). Growing wait after 5 failed attempts.
+- **Hide amounts:** eye toggle on the home screen and a setting to show `••••` on open.
+- **Protected screen:** hidden recent-apps thumbnail (Android 13+, on by default) and optional screenshot blocking.
+- **No network:** the release build has no `INTERNET` permission and no telemetry. Inherited purchases, reviews and promotions were removed.
+
+### Transactions
+
+- **Voice notes:** one per transaction, up to one minute, with pause and a seek bar (Android 6+). Encrypted, and never stored as an audio file. They save themselves at the one-minute limit.
+- **Upcoming payments:** deducted on the day they are due, with the committed amount in view until then.
+- **Subscriptions:** weekly, monthly or yearly, with category, icon and automatic charges.
+- **Editing:** description, date and time of each transaction.
+
+### Backups and export
+
+| Format | Protection | Contents |
+|---|---|---|
+| Full backup | AES-256-GCM + Argon2id | Budget, transactions, voice notes, subscriptions and basic settings (currency, language, light or dark mode and haptics) |
+| AutoBackup | Always encrypted | Same, in the folder you choose |
+| Unencrypted backup | None | Same, without voice notes |
+| CSV in a ZIP | AES-256, 7-Zip compatible | Transactions only |
+| CSV | None | Transactions only |
+
+The backup password can have a hint and generates a **recovery code**, shown only once. The ZIP protects its password less than the full backup does: use a different one. No backup stores the PIN or the reminders, and everything stays out of Android cloud backup.
+
+**Where to find it:** tap a transaction to add a voice note or change its date. The rest is in Settings → *Suscripciones* (subscriptions), *Privacidad y seguridad* (privacy and security), *Copias y datos* (backups and data) and *Novedades* (what's new). The fork's own screens are in Spanish for now; the What's new panel is also in English.
+
+Changes by version: [CHANGELOG.md](CHANGELOG.md). Privacy policy: [PRIVACY.md](PRIVACY.md).
 
 ## Why not Cashew?
 
